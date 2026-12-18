@@ -10,6 +10,10 @@ import {
 
 const config = createDefaultConfig();
 
+test('默认薪资下限为 13K', () => {
+  assert.equal(config.profile.minSalaryK, 13);
+});
+
 function base(overrides = {}) {
   return {
     company: '杭州示例科技',
@@ -64,6 +68,7 @@ test('排除高级、校招、非杭州、超规模和低薪岗位', () => {
     base({ city: '上海' }),
     base({ companySize: '1000-9999人' }),
     base({ salary: '5-7K' }),
+    base({ salary: '10-12K' }),
   ];
   for (const candidate of cases) {
     const result = evaluateCandidate(candidate, config);

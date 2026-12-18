@@ -11,7 +11,7 @@ import {
   waitForChatPage,
   waitForJobDetailInfo,
 } from './pages.mjs';
-import { evaluateCandidate, parseCompanySize } from './matcher.mjs';
+import { evaluateCandidate, parseCompanySize, parseSalary } from './matcher.mjs';
 import {
   addApplication,
   addToBlocklist,
@@ -75,6 +75,16 @@ function validateJobDetail(detail, candidate, config) {
     return { ok: false, kind: 'unavailable', reasons };
   }
 
+  const salary = parseSalary(detail.salaryText);
+  if (!salary) {
+    reasons.push('未能确认详情页薪资，按约定不投递');
+    return { ok: false, kind: 'salary_unknown', reasons };
+  }
+  if (salary.maxK < config.profile.minSalaryK) {
+    reasons.push(`详情页薪资 ${shortText(detail.salaryText, 40)} 低于 ${config.profile.minSalaryK}K`);
+    return { ok: false, kind: 'salary_low', reasons, salary };
+  }
+
   if (detail.companyName) {
     const target = normalizeCompany(candidate.company);
     const actual = normalizeCompany(detail.companyName);
@@ -93,7 +103,7 @@ function validateJobDetail(detail, candidate, config) {
     reasons.push(`公司规模 ${size.raw} 超过 ${config.profile.maxCompanySize} 人`);
     return { ok: false, kind: 'size_too_large', reasons, sizeTooLarge: true };
   }
-  return { ok: true, size };
+  return { ok: true, size, salary };
 }
 
 async function confirmGreeting(client, candidate) {
@@ -189,6 +199,7 @@ async function applyOne({
   const merged = {
     ...candidate,
     companySize: validation.size?.raw ?? candidate.companySize,
+    salary: detail.salaryText || candidate.salary,
     btnText: detail.btnText,
   };
   const evaluation = evaluateCandidate(merged, config);

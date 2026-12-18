@@ -34,16 +34,16 @@ test('每个预设都能通过配置校验，且激进档仍不突破硬限制',
     const config = createDefaultConfig({ preset: key });
     validateConfig(config);
     assert.ok(config.apply.minDelaySec >= 30);
-    assert.ok(config.apply.dailyMax <= 100);
+    assert.ok(config.apply.dailyMax <= 150);
     assert.ok(config.apply.runMax <= 50);
   }
   const aggressive = createDefaultConfig({ preset: 'aggressive' });
-  assert.equal(aggressive.apply.dailyMax, 100);
+  assert.equal(aggressive.apply.dailyMax, 150);
   assert.equal(aggressive.apply.runMax, 50);
   assert.equal(aggressive.apply.minDelaySec, 30);
 
   const turbo = createDefaultConfig({ preset: 'turbo' });
-  assert.equal(turbo.apply.dailyMax, 100);
+  assert.equal(turbo.apply.dailyMax, 150);
   assert.equal(turbo.apply.runMax, 50);
   assert.equal(turbo.apply.minDelaySec, 30);
   assert.equal(turbo.apply.maxDelaySec, 40);
@@ -56,13 +56,13 @@ test('预设字段可直接覆盖到已有配置，其他字段保持不变', ()
   Object.assign(config.apply, presetApplyFields('激进'));
   validateConfig(config);
   assert.equal(config.apply.phrase, '保留我的常用语');
-  assert.equal(config.apply.dailyMax, 100);
+  assert.equal(config.apply.dailyMax, 150);
   assert.equal(config.apply.runMax, 50);
 });
 
 test('配置校验拒绝超过硬上限的节奏参数', () => {
   const daily = createDefaultConfig();
-  daily.apply.dailyMax = 101;
+  daily.apply.dailyMax = 151;
   assert.throws(() => validateConfig(daily), /dailyMax/);
 
   const run = createDefaultConfig();

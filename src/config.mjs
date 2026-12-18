@@ -4,7 +4,7 @@ import { getPaths, PROJECT_ROOT } from './paths.mjs';
 import { isValidTimeZone } from './time.mjs';
 
 const MIN_SAFE_DELAY_SEC = 30;
-const MAX_SAFE_DAILY = 100;
+const MAX_SAFE_DAILY = 150;
 const MAX_SAFE_RUN = 50;
 
 const APPLY_PRESET_FIELDS = [
@@ -21,7 +21,7 @@ export const DEFAULT_PRESET = 'balanced';
 
 // 参考社区项目的节奏：ghost-job 默认每天 1 轮、达到平台上限即停；
 // boss-agent-cli 实测 15 秒间隔会触发 code37，30 秒以上才通过。
-// 这里保留 30 秒硬下限，并把工具自己的日上限控制在平台约 150 次之下。
+// 这里保留 30 秒硬下限；平台日上限约 150 次，需要显式选择高频档位才会用到。
 export const APPLY_PRESETS = Object.freeze({
   conservative: Object.freeze({
     label: '保守',
@@ -47,13 +47,13 @@ export const APPLY_PRESETS = Object.freeze({
   }),
   aggressive: Object.freeze({
     label: '激进',
-    description: '风险最高；每天 100 家，单次最多 50 家，仍受 30 秒下限约束。',
+    description: '风险最高；每天 150 家，单次最多 50 家，仍受 30 秒下限约束。',
     minDelaySec: 30,
     maxDelaySec: 60,
     longBreakEvery: 5,
     longBreakMinSec: 120,
     longBreakMaxSec: 300,
-    dailyMax: 100,
+    dailyMax: 150,
     runMax: 50,
   }),
   turbo: Object.freeze({
@@ -64,7 +64,7 @@ export const APPLY_PRESETS = Object.freeze({
     longBreakEvery: 10,
     longBreakMinSec: 60,
     longBreakMaxSec: 120,
-    dailyMax: 100,
+    dailyMax: 150,
     runMax: 50,
   }),
 });
@@ -191,7 +191,7 @@ export function createDefaultConfig({
         'mcp',
         'agent',
       ],
-      minSalaryK: 8,
+      minSalaryK: 13,
       maxCompanySize: 1000,
     },
     apply: {

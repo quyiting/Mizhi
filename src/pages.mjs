@@ -135,6 +135,10 @@ export async function inspectJobDetail(client) {
        const rect = el.getBoundingClientRect();
        return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
      };
+     const salaryNode =
+       [...document.querySelectorAll('.job-banner .salary, .job-primary .salary, .info-primary .salary')].find(isVisible) ||
+       [...document.querySelectorAll('.salary')].find(isVisible);
+     const salaryText = clean(salaryNode?.innerText);
      const companyNodes = [...document.querySelectorAll('.company-name')];
      const primaryCompany =
        companyNodes.find((el) => isVisible(el) && !el.closest('[class*="similar-job"]')) ||
@@ -161,6 +165,7 @@ export async function inspectJobDetail(client) {
       bodyStart: body.slice(0, 6000),
       jobTitle: clean(document.querySelector('.job-name, .job-title')?.innerText),
       companyName,
+      salaryText,
       companyText,
       companySize: size ? size[0] : '',
       btnText: btn ? btn.innerText.trim() : null,
