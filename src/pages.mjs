@@ -126,19 +126,33 @@ export async function extractJobCards(client) {
 
 export async function inspectJobDetail(client) {
   return client.evaluate(`(() => {
-    const clean = (value) => String(value ?? '').replace(/\\s+/g, ' ').trim();
-    const body = document.body?.innerText || '';
-    const btn = document.querySelector('.btn-startchat');
-    const companyText = [
-      '.job-detail .company-info',
-      '.job-detail-header .company-info',
-      '.sider-company',
-      '.company-info',
-      '.company-detail',
-    ]
-      .map((selector) => clean(document.querySelector(selector)?.innerText))
-      .filter(Boolean)
-      .join(' ');
+     const clean = (value) => String(value ?? '').replace(/\\s+/g, ' ').trim();
+     const body = document.body?.innerText || '';
+     const btn = document.querySelector('.btn-startchat');
+     const isVisible = (el) => {
+       if (!el) return false;
+       const style = window.getComputedStyle(el);
+       const rect = el.getBoundingClientRect();
+       return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+     };
+     const companyNodes = [...document.querySelectorAll('.company-name')];
+     const primaryCompany =
+       companyNodes.find((el) => isVisible(el) && !el.closest('[class*="similar-job"]')) ||
+       companyNodes.find(isVisible) ||
+       null;
+     const companyName = clean(primaryCompany?.innerText).replace(/^公司名称\\s*/, '');
+     const companyText = [
+       '.job-detail .company-info',
+       '.job-detail-header .company-info',
+       '.sider-company',
+       '.company-info',
+       '.company-detail',
+     ]
+       .flatMap((selector) => [...document.querySelectorAll(selector)])
+       .filter(isVisible)
+       .map((el) => clean(el.innerText))
+       .filter(Boolean)
+       .join(' ');
     const allSizeText = clean([companyText, body.slice(0, 5000)].join(' '));
     const size = allSizeText.match(/\\d+\\s*[-~至]\\s*\\d+\\s*人|\\d+\\s*人以上|\\d+\\s*人以下/);
     return {
@@ -146,7 +160,7 @@ export async function inspectJobDetail(client) {
       title: document.title,
       bodyStart: body.slice(0, 6000),
       jobTitle: clean(document.querySelector('.job-name, .job-title')?.innerText),
-      companyName: clean(document.querySelector('.company-name, .company-info .company-name')?.innerText),
+      companyName,
       companyText,
       companySize: size ? size[0] : '',
       btnText: btn ? btn.innerText.trim() : null,
@@ -155,7 +169,7 @@ export async function inspectJobDetail(client) {
   })()`);
 }
 
-export async function waitForJobDetailInfo(client, { timeoutMs = 25000 } = {}) {
+export async function waitForJobDetailInfo(client, { timeoutMs = 25000, expectedUrl = '' } = {}) {
   const deadline = Date.now() + timeoutMs;
   let last = null;
   while (Date.now() < deadline) {
@@ -163,9 +177,19 @@ export async function waitForJobDetailInfo(client, { timeoutMs = 25000 } = {}) {
     last = await inspectJobDetail(client);
     const risk = detectRisk({ url: last.url, title: last.title, body: last.bodyStart });
     if (risk) throw riskToError(risk);
+    if (expectedUrl) {
+      const expectedPath = new URL(expectedUrl).pathname;
+      let actualPath = '';
+      try {
+        actualPath = new URL(last.url).pathname;
+      } catch {
+        // Keep waiting while the page is in transition.
+      }
+      if (actualPath !== expectedPath) continue;
+    }
     if (last.btnText !== null || last.closed) return last;
   }
-  throw new Error(`职位页没有就绪：${JSON.stringify({ url: last?.url, title: last?.title })}`);
+  throw new Error(`职位页没有就绪：${JSON.stringify({ url: last?.url, title: last?.title, expectedUrl })}`);
 }
 
 export async function waitForChatPage(client, { timeoutMs = 15000 } = {}) {
@@ -175,7 +199,8 @@ export async function waitForChatPage(client, { timeoutMs = 15000 } = {}) {
     last = await inspectPage(client);
     const risk = detectRisk({ url: last.url, title: last.title, body: last.bodyStart });
     if (risk) throw riskToError(risk);
-    if (last.hasChatInput) return last;
+    // 会话列表已加载但没有选中会话时，聊天输入框不会挂载。
+    if (last.hasChatInput || last.chatItemCount > 0) return last;
     await sleep(600);
   }
   throw new Error(`聊天页没有就绪：${JSON.stringify({ url: last?.url, title: last?.title })}`);

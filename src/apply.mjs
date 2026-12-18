@@ -169,7 +169,7 @@ async function applyOne({
   }
 
   await jobClient.send('Page.navigate', { url: candidate.url });
-  const detail = await waitForJobDetailInfo(jobClient);
+  const detail = await waitForJobDetailInfo(jobClient, { expectedUrl: candidate.url });
   const validation = validateJobDetail(detail, candidate, config);
   if (!validation.ok) {
     skipCandidate(state, candidate, validation.reasons.join('；'), {
