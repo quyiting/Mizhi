@@ -1,5 +1,7 @@
 # 觅职 Mizhi
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 一个本地优先、低频率、可中断的个人 BOSS 直聘投递助手。
 
 它把自动投递中容易造成账号风险的步骤拆掉或重写：
@@ -232,3 +234,7 @@ npm test
 1. 启动 `browser`，登录后先跑 `status` 与 `apply --dry-run`；
 2. 先 `apply --limit 1` 观察完整链路；
 3. 确认无误后再按每日额度投递，直至达到配置的目标数量。
+
+## 开源协议
+
+本项目采用 [MIT License](LICENSE) 开源。许可证仅涉及本项目代码，不构成对 BOSS 直聘或任何第三方平台服务条款的授权；使用时请遵守平台规则，账号风险由使用者自行承担。

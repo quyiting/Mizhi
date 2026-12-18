@@ -2,6 +2,7 @@
   "name": "mizhi",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "description": "觅职 Mizhi — 本地优先、低频率、可中断的 BOSS 直聘投递助手",
   "type": "module",
   "bin": {
