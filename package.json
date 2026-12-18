@@ -1,0 +1,17 @@
+{
+  "name": "mizhi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "觅职 Mizhi — 本地优先、低频率、可中断的 BOSS 直聘投递助手",
+  "type": "module",
+  "bin": {
+    "mizhi": "./bin/mizhi.mjs"
+  },
+  "scripts": {
+    "start": "node bin/mizhi.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

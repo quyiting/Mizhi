@@ -1,0 +1,6 @@
+node_modules/
+data/
+config.json
+.chrome-profile/
+.DS_Store
+*.log

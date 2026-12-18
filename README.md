@@ -1,1 +1,195 @@
-# -Mizhi
+# 觅职 Mizhi
+
+一个本地优先、低频率、可中断的个人 BOSS 直聘投递助手。
+
+它把自动投递中容易造成账号风险的步骤拆掉或重写：
+
+- **只操作可见 Chrome**，拒绝无头模式；
+- **不调用 BOSS 搜索 API**，改走搜索页 DOM 读取；
+- **不自动同意附件简历**，不自动回复招聘者；
+- 默认每天最多 10 家、单次最多 10 家，投递间隔 45–90 秒，每 5 家强制长休；
+- 遇到登录失效、验证码、访问受限、网络异常等风险时停止并写入冷却时间；
+- 投递前核对公司规模、职位详情和当前页面，发送常用语前再次核对聊天对象。
+
+> 工具不会绕过平台限制。请遵守 BOSS 直聘的使用规则，低频使用，账号风险由使用者自行承担。
+
+## 状态与安全
+
+```bash
+# 查看本地状态：进度、队列、今日已投、风控冷却
+node bin/mizhi.mjs status
+
+# 查看配置
+node bin/mizhi.mjs config
+
+# 查看/设置/清除冷却
+node bin/mizhi.mjs cooldown show
+node bin/mizhi.mjs cooldown set --until "2026-12-20 09:00" --reason "平台限制"
+node bin/mizhi.mjs cooldown clear
+```
+
+当平台提示登录失效、验证码、访问受限或账号异常时，`scan` 和 `apply` 会在打开浏览器前拒绝运行。**不要为了赶进度主动清除平台限制产生的冷却。**
+
+## 快速开始
+
+环境要求：Node.js 22+，Google Chrome（可见窗口）。
+
+```bash
+git clone https://github.com/quyiting/Mizhi.git
+cd Mizhi
+
+# 创建本地配置和状态（不会覆盖已有文件）
+node bin/mizhi.mjs init
+node bin/mizhi.mjs status
+
+# 离线测试
+npm test
+```
+
+首次运行需要启动可见 Chrome，并在窗口中手动扫码登录 BOSS：
+
+```bash
+# 1. 启动或复用可见 Chrome，连接 127.0.0.1:9222
+node bin/mizhi.mjs browser
+
+# 2. 扫描配置中的关键词，补充候选池（浏览器需已登录）
+node bin/mizhi.mjs scan
+
+# 3. 只预览，不会打开浏览器、不会发消息
+node bin/mizhi.mjs apply --dry-run
+
+# 4. 实际投递，先用 1 家观察完整链路
+node bin/mizhi.mjs apply --limit 1
+
+# 5. 确认无误后按本次额度投递
+node bin/mizhi.mjs apply
+```
+
+## 常用命令
+
+```text
+node bin/mizhi.mjs init
+node bin/mizhi.mjs migrate
+node bin/mizhi.mjs status [--json]
+node bin/mizhi.mjs browser
+node bin/mizhi.mjs scan [--query 关键词]... [--force]
+node bin/mizhi.mjs apply [--limit 3] [--dry-run]
+node bin/mizhi.mjs cooldown show|set|clear
+node bin/mizhi.mjs config
+node bin/mizhi.mjs help
+```
+
+## 完整流程
+
+1. `browser` 启动可见 Chrome，并连接 `127.0.0.1:9222`。
+2. 在 Chrome 中登录 BOSS，打开杭州 Java 职位搜索页。
+3. `scan` 读取搜索页的职位卡片，按筛选规则加入队列。
+4. `apply --dry-run` 查看门禁、今日额度和候选预览。
+5. `apply`：
+   - 打开职位详情；
+   - 确认职位详情页仍有“立即沟通”；
+   - 确认公司规模小于 1000 人；
+   - 点击“立即沟通”，等待 BOSS 的招呼语发送成功；
+   - 在聊天页选中该公司，发送常用语；
+   - 记录投递、把公司加入屏蔽名单；
+   - 等待 45–90 秒，每 5 家再长休 4–10 分钟。
+6. 识别到风控时立即停止，写入冷却并保留证据。
+
+## 配置说明
+
+`init` 会生成 `config.json`。主要配置：
+
+| 配置 | 默认值 | 说明 |
+| --- | --- | --- |
+| `target` | 100 | 总目标 |
+| `profile.city` / `cityCode` | 杭州 / `101210100` | 城市筛选 |
+| `profile.targetKeywords` | Java、后端等 | 职位、技能、标签中至少命中一个 |
+| `profile.otherLanguageKeywords` | JavaScript、Python、Go 等 | 未看到 Java 时排除其他语言岗位 |
+| `profile.allowedExperiences` | 经验不限、1年以内、1-3年 | 经验要求筛选 |
+| `profile.maxCompanySize` | 1000 | 公司人数上限 |
+| `profile.minSalaryK` | 8 | 薪资上限低于 8K 时跳过 |
+| `apply.phrase` | 示例常用语 | 点击“立即沟通”后追加发送 |
+| `apply.minDelaySec` / `maxDelaySec` | 45 / 90 | 两次投递之间的随机等待 |
+| `apply.dailyMax` | 10 | 每日上限 |
+| `apply.runMax` | 10 | 单次运行上限 |
+| `apply.workStartHour` / `workEndHour` | 9 / 21 | 可投递时段 |
+| `browser.cdpPort` | 9222 | 可见 Chrome 的调试端口 |
+
+安全相关下限会被强制校验：投递间隔不少于 30 秒，日上限不超过 20，单次不超过 50。
+
+## 频率策略
+
+自动投递速度过快、短时间大量投递，可能触发平台的风控。新工具默认把日上限设为 10，并加入冷却、随机等待和长休。
+
+这不是技术上的限制，而是账号保护策略。如果你确认平台可以承受更高频率，
+可以自行编辑 `config.json` 的 `apply.dailyMax`，但请理解这会提高再次被限制的风险。
+
+## 迁移旧数据（可选）
+
+如果本地已有旧版脚本生成的候选人、投递记录或屏蔽名单，可以运行：
+
+```bash
+node bin/mizhi.mjs migrate
+```
+
+迁移是幂等的：重复运行不会重复导入。旧文件不会被删除。
+
+## 测试
+
+```bash
+npm test
+```
+
+当前 17 项离线测试覆盖：
+
+- 关键词边界（Java 与 JavaScript 区分）；
+- 薪资/公司规模解析；
+- 高级、校招、非杭州、超规模、低薪岗位排除；
+- 风控识别、恢复时间提取；
+- 目标/冷却/日限额/时段门禁；
+- 屏蔽名单、去重、队列优先级；
+- 旧数据幂等迁移；
+- 冷却期间 `scan` 在打开浏览器前拒绝；
+- CLI `init` / `status` / `cooldown` / `apply --dry-run`。
+
+**未测试部分**：真实 BOSS 页面链路。建议首次真实运行时先 `apply --dry-run`，再用 `--limit 1` 观察结果，确认无误后再继续。
+
+## 已知限制
+
+- BOSS 前端 DOM 可能变化，选择器需要随页面更新；
+- 如果不关闭 BOSS 账号内的自动回复/自动简历设置，平台仍可能代发消息或简历，本工具不能保证完全阻止；
+- 不处理验证码，遇到即停止；
+- Chrome 必须可见；
+- 主要在 macOS 路径上开发和测试，Windows/Linux 的 Chrome 路径虽已内置但未实测；
+- 不调用 BOSS 搜索 API。
+
+## 目录结构
+
+```text
+.
+├── bin/mizhi.mjs          CLI 入口
+├── config.json            本地配置（init 生成，已 gitignore）
+├── data/state.json        本地状态（init 生成，已 gitignore）
+├── src/
+│   ├── cli.mjs            命令定义
+│   ├── config.mjs         配置默认值与校验
+│   ├── paths.mjs          路径
+│   ├── time.mjs           时区/时间解析
+│   ├── util.mjs           工具函数
+│   ├── safety.mjs         风控识别与门禁
+│   ├── store.mjs          状态、锁、队列
+│   ├── migrate.mjs        旧数据迁移
+│   ├── matcher.mjs        职位筛选与评分
+│   ├── pages.mjs          BOSS 页面操作
+│   ├── cdp.mjs            CDP 客户端
+│   ├── browser.mjs        Chrome 生命周期
+│   ├── scan.mjs           扫描
+│   └── apply.mjs          投递执行
+└── tests/                 离线测试
+```
+
+## 下一步
+
+1. 启动 `browser`，登录后先跑 `status` 与 `apply --dry-run`；
+2. 先 `apply --limit 1` 观察完整链路；
+3. 确认无误后再按每日额度投递，直至达到配置的目标数量。
