@@ -56,6 +56,50 @@ function companySizeText(detail, candidate) {
   return sources[0] || '';
 }
 
+const COMPANY_REGION = /(?:杭州|北京|上海|深圳|广州|浙江|江苏|南京|苏州|成都|武汉|西安|天津|重庆|长沙|郑州|厦门|青岛|济南|合肥|福州|东莞|佛山|中山|惠州|宁波|无锡|常州|嘉兴|绍兴|金华|台州|温州|汕头|珠海|海口|贵阳|昆明|南宁|沈阳|大连|哈尔滨|长春|石家庄|太原|兰州|银川|西宁|乌鲁木齐|呼和浩特|拉萨|香港|澳门|台湾)/gu;
+const COMPANY_GENERIC = /(?:网络科技|信息技术|信息科技|智能科技|人工智能科技|教育科技|影视传媒|新媒体|电子商务|股份有限公司|有限责任公司|有限公司|分公司|集团|控股|技术|科技|网络|信息|智能|人工|数据|数科|软件|文化|传媒|影视|教育|学院|校区|媒体|电商|商务|实业|发展|投资|管理|咨询|服务|平台|中心|总部|公司)/gu;
+
+function companyCore(value) {
+  let core = normalizeCompany(value).replace(/\.{2,}|…/gu, '');
+  core = core.replace(COMPANY_REGION, '');
+  for (let i = 0; i < 6; i += 1) {
+    const next = core.replace(COMPANY_GENERIC, '');
+    if (next === core) break;
+    core = next;
+  }
+  return core;
+}
+
+function longestCommonSubstring(a, b) {
+  let best = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    for (let j = 0; j < b.length; j += 1) {
+      let size = 0;
+      while (i + size < a.length && j + size < b.length && a[i + size] === b[j + size]) size += 1;
+      if (size > best) best = size;
+    }
+  }
+  return best;
+}
+
+export function companyNamesCompatible(candidate, detail) {
+  const target = normalizeCompany(candidate.company).replace(/\.{2,}|…/gu, '');
+  const actual = normalizeCompany(detail.companyName).replace(/\.{2,}|…/gu, '');
+  if (!target || !actual) return true;
+  if (target.includes(actual) || actual.includes(target)) return true;
+
+  const context = `${normalizeCompany(detail.title)}|${normalizeCompany(detail.companyText)}`;
+  if (context.includes(target)) return true;
+
+  const targetCore = companyCore(candidate.company);
+  const actualCore = companyCore(detail.companyName);
+  if (targetCore && actualCore) {
+    if (targetCore.includes(actualCore) || actualCore.includes(targetCore)) return true;
+    if (longestCommonSubstring(targetCore, actualCore) >= 2) return true;
+  }
+  return Boolean(targetCore && context.includes(targetCore));
+}
+
 function validateJobDetail(detail, candidate, config) {
   const reasons = [];
   if (detail.closed) {
@@ -85,13 +129,9 @@ function validateJobDetail(detail, candidate, config) {
     return { ok: false, kind: 'salary_low', reasons, salary };
   }
 
-  if (detail.companyName) {
-    const target = normalizeCompany(candidate.company);
-    const actual = normalizeCompany(detail.companyName);
-    if (target && actual && !target.includes(actual) && !actual.includes(target)) {
-      reasons.push(`详情页公司名不一致：${detail.companyName}`);
-      return { ok: false, kind: 'mismatch', reasons };
-    }
+  if (detail.companyName && !companyNamesCompatible(candidate, detail)) {
+    reasons.push(`详情页公司名不一致：${detail.companyName}`);
+    return { ok: false, kind: 'mismatch', reasons };
   }
 
   const size = parseCompanySize(companySizeText(detail, candidate));
