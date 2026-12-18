@@ -1,9 +1,25 @@
 {
   "name": "mizhi",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "description": "觅职 Mizhi — 本地优先、低频率、可中断的 BOSS 直聘投递助手",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/quyiting/Mizhi.git"
+  },
+  "bugs": {
+    "url": "https://github.com/quyiting/Mizhi/issues"
+  },
+  "homepage": "https://github.com/quyiting/Mizhi#readme",
+  "keywords": [
+    "boss-zhipin",
+    "job-search",
+    "job-application",
+    "automation",
+    "cli",
+    "nodejs"
+  ],
   "type": "module",
   "bin": {
     "mizhi": "./bin/mizhi.mjs"

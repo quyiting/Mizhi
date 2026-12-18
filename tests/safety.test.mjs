@@ -35,6 +35,26 @@ test('detectRisk 识别受限、登录和验证码', () => {
   assert.equal(detectRisk({ title: '正常职位', body: 'Java 后端 12-18K' }), null);
 });
 
+test('识别 BOSS 每日沟通上限并作为次日自动恢复的平台限额', () => {
+  const risk = detectRisk({
+    title: '职位详情',
+    body: '您已达到沟通上限\n您今天已与150位BOSS沟通，休息一下，明天再来吧～',
+  });
+  assert.equal(risk.kind, 'daily_limit');
+
+  const now = at('2026-12-18T15:00:00+08:00');
+  const state = createInitialState(config, now);
+  applyRiskToState(state, config, risk, now);
+
+  assert.equal(state.platformLimit.date, '2026-12-18');
+  assert.equal(state.cooldown.until, null);
+  assert.equal(checkApplyGate({ config, state, now }).kind, 'platform_limit');
+  assert.equal(
+    checkApplyGate({ config, state, now: at('2026-12-19T10:00:00+08:00') }).ok,
+    true
+  );
+});
+
 test('门禁在正常白天可通过', () => {
   const state = createInitialState(config, at('2026-12-18T15:00:00+08:00'));
   const gate = checkApplyGate({

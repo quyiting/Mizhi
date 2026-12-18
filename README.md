@@ -1,6 +1,7 @@
 # 觅职 Mizhi
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Tests](https://github.com/quyiting/Mizhi/actions/workflows/test.yml/badge.svg)](https://github.com/quyiting/Mizhi/actions/workflows/test.yml)
 
 一个本地优先、低频率、可中断的个人 BOSS 直聘投递助手。
 
@@ -12,9 +13,19 @@
 - 默认采用“日常”节奏：每天最多 50 家、单次最多 20 家，投递间隔 45–90 秒，每 5 家强制长休 4–10 分钟；
 - 提供“保守 / 日常 / 激进 / 极速”四个节奏预设；最低间隔始终不低于 30 秒，工具日上限最高 150、单次最高 50；
 - 遇到登录失效、验证码、访问受限、网络异常等风险时停止并写入冷却时间；
+- 遇到 BOSS 的“您已达到沟通上限”提示时停止并记录平台日限额，次日自动恢复，不误记候选状态；
 - 投递前核对公司规模、职位详情和当前页面，发送常用语前再次核对聊天对象。
 
 > 工具不会绕过平台限制。请遵守 BOSS 直聘的使用规则，低频使用，账号风险由使用者自行承担。
+
+## English overview
+
+Mizhi is a local-first, low-throughput CLI for semi-automated job applications
+on BOSS Zhipin. It drives only a visible Chrome window over CDP, never calls the
+BOSS search API, never auto-sends resumes or replies, enforces a 30-second
+minimum gap, and stops on login, CAPTCHA, access-restriction, network, or
+daily-limit signals. Use it only where automation is permitted, at your own
+risk.
 
 ## 状态与安全
 
@@ -32,6 +43,8 @@ node bin/mizhi.mjs cooldown clear
 ```
 
 当平台提示登录失效、验证码、访问受限或账号异常时，`scan` 和 `apply` 会在打开浏览器前拒绝运行。**不要为了赶进度主动清除平台限制产生的冷却。**
+
+当 BOSS 页面出现“您已达到沟通上限”时，`apply` 会立即停止，并在本地记录 `platformLimit`（平台当日上限）。该标记只对当天有效，次日自动失效；不会把候选错误标记为 `greeting_uncertain`。`status` 会显示当前平台提示。
 
 ## 快速开始
 
@@ -183,12 +196,14 @@ node bin/mizhi.mjs migrate
 npm test
 ```
 
-当前 23 项离线测试覆盖：
+当前 27 项离线测试覆盖：
 
 - 关键词边界（Java 与 JavaScript 区分）；
 - 薪资/公司规模解析；
 - 高级、校招、非杭州、超规模、低薪岗位排除；
 - 风控识别、恢复时间提取；
+- BOSS 每日沟通上限识别、平台日限额与次日自动恢复；
+- 公司品牌名、简称和截断名称的兼容判断；
 - 节奏预设解析、档位切换与硬上限校验；
 - 目标/冷却/日限额/时段门禁；
 - 屏蔽名单、去重、队列优先级；
@@ -205,12 +220,14 @@ npm test
 - 不处理验证码，遇到即停止；
 - Chrome 必须可见；
 - 主要在 macOS 路径上开发和测试，Windows/Linux 的 Chrome 路径虽已内置但未实测；
-- 不调用 BOSS 搜索 API。
+- 不调用 BOSS 搜索 API；
+- BOSS 每日上限依赖页面弹窗文案识别；若平台改文案，需要更新 `src/safety.mjs` 中的匹配规则。
 
 ## 目录结构
 
 ```text
 .
+├── .github/workflows/test.yml  CI 测试（Node 22 / 24）
 ├── bin/mizhi.mjs          CLI 入口
 ├── config.json            本地配置（init 生成，已 gitignore）
 ├── data/state.json        本地状态（init 生成，已 gitignore）
@@ -229,7 +246,9 @@ npm test
 │   ├── browser.mjs        Chrome 生命周期
 │   ├── scan.mjs           扫描
 │   └── apply.mjs          投递执行
-└── tests/                 离线测试
+├── tests/                 离线测试
+├── CHANGELOG.md           版本变更
+└── SECURITY.md            安全说明
 ```
 
 ## 下一步
@@ -241,3 +260,9 @@ npm test
 ## 开源协议
 
 本项目采用 [MIT License](LICENSE) 开源。许可证仅涉及本项目代码，不构成对 BOSS 直聘或任何第三方平台服务条款的授权；使用时请遵守平台规则，账号风险由使用者自行承担。
+
+## 相关文档
+
+- [CHANGELOG.md](CHANGELOG.md)
+- [SECURITY.md](SECURITY.md)
+- [CI 工作流](.github/workflows/test.yml)

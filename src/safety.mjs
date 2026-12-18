@@ -86,6 +86,15 @@ export function detectRisk({ url = '', title = '', body = '' } = {}) {
     };
   }
 
+  if (/您已达到沟通上限|今天已与\s*\d+\s*位BOSS沟通|今日已与\s*\d+\s*位BOSS沟通/.test(prefix)) {
+    return {
+      kind: 'daily_limit',
+      message: 'BOSS 提示今日沟通/招呼已达上限',
+      until: null,
+      ...meta,
+    };
+  }
+
   if (/操作过于频繁|操作频繁|请求过于频繁|访问过于频繁|当前人数较多|系统繁忙/.test(prefix)) {
     return {
       kind: 'rate',
@@ -123,6 +132,14 @@ export function getTodayApplied(state, timezone, now = new Date()) {
 
 export function applyRiskToState(state, config, risk, now = new Date()) {
   if (!risk) return null;
+  if (risk.kind === 'daily_limit') {
+    state.platformLimit = {
+      date: dateKey(now, config.timezone),
+      hitAt: now.toISOString(),
+      message: risk.message,
+    };
+    return state.platformLimit;
+  }
   if (!['restricted', 'security', 'rate'].includes(risk.kind)) return null;
   const until = risk.until ?? addHours(now, config.apply.riskCooldownHours);
   state.cooldown = {
@@ -150,6 +167,14 @@ export function checkApplyGate({ config, state, now = new Date() }) {
         until,
       };
     }
+  }
+
+  if (state.platformLimit?.date === dateKey(now, timezone)) {
+    return {
+      ok: false,
+      kind: 'platform_limit',
+      reason: `${state.platformLimit.message ?? 'BOSS 提示今日沟通已达上限'}，明天继续`,
+    };
   }
 
   const todayApplied = getTodayApplied(state, timezone, now);

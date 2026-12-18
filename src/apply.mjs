@@ -273,6 +273,10 @@ async function applyOne({
   try {
     await confirmGreeting(jobClient, candidate);
   } catch (error) {
+    if (error instanceof RiskError && error.kind === 'daily_limit') {
+      // 平台日上限不是“问候状态不确定”：不要污染候选状态，由上层记录 platformLimit 并停止。
+      throw error;
+    }
     if (error instanceof RiskError) {
       markCandidateStatus(state, candidate, 'greeting_uncertain', {
         greetingAt,

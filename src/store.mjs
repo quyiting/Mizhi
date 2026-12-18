@@ -25,6 +25,11 @@ export function createInitialState(config, now = new Date()) {
       reason: null,
       setAt: null,
     },
+    platformLimit: {
+      date: null,
+      hitAt: null,
+      message: null,
+    },
     meta: {
       lastScanAt: null,
       lastApplyAt: null,
@@ -45,6 +50,11 @@ export function loadState(root, config) {
   state.blocklist = Array.isArray(state.blocklist) ? state.blocklist : [];
   state.daily = state.daily ?? { date: dateKey(new Date(), config.timezone), applied: 0 };
   state.cooldown = state.cooldown ?? { until: null, reason: null, setAt: null };
+  state.platformLimit = state.platformLimit ?? {
+    date: null,
+    hitAt: null,
+    message: null,
+  };
   state.meta = state.meta ?? {
     lastScanAt: null,
     lastApplyAt: null,

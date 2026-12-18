@@ -25,7 +25,7 @@ import {
   queueCandidates,
   saveState,
 } from './store.mjs';
-import { addHours, formatDateTime, parseDateTime } from './time.mjs';
+import { addHours, dateKey, formatDateTime, parseDateTime } from './time.mjs';
 
 const HELP = `觅职 Mizhi — 本地优先、低频率、可中断的 BOSS 直聘投递助手
 
@@ -65,6 +65,7 @@ cooldown 选项：
   - 工具只操作可见 Chrome，拒绝无头浏览器，不调用 BOSS 搜索 API，不自动同意附件简历。
   - 请先运行 browser 并手动扫码登录；扫描/投递前确保账户没有冷却。
   - 检测到验证码、登录失效、访问受限等风控时立即停止并写入冷却状态。
+  - 遇到“您已达到沟通上限”的 BOSS 每日上限提示时停止，次日自动恢复。
   - 投递间隔不得低于 30 秒；日上限不超过 150，单次不超过 50。
 `;
 
@@ -97,6 +98,12 @@ function printCooldown(state, config) {
     `冷却：${expired ? '已结束' : '进行中'}，至 ${formatDateTime(until, config.timezone)}` +
       (state.cooldown.reason ? `；原因：${state.cooldown.reason}` : '')
   );
+}
+
+function printPlatformLimit(state, config) {
+  const limit = state.platformLimit;
+  if (!limit || limit.date !== dateKey(new Date(), config.timezone)) return;
+  console.log(`平台提示：${limit.message ?? '今日沟通已达上限'}（${limit.date}）`);
 }
 
 function printHelp() {
@@ -233,6 +240,7 @@ function commandStatus(root, values) {
           queue: queue.length,
           counts,
           cooldown: state.cooldown,
+          platformLimit: state.platformLimit,
           gate,
           lastScanAt: state.meta?.lastScanAt ?? null,
           lastApplyAt: state.meta?.lastApplyAt ?? null,
@@ -251,6 +259,7 @@ function commandStatus(root, values) {
   console.log(`队列：${queue.length} 家可投（greeting_sent 优先，其余按匹配分排序）`);
   console.log(`候选状态：${formatCounts(counts) || '空'}`);
   printCooldown(state, config);
+  printPlatformLimit(state, config);
   console.log(`门禁：${gate.ok ? '可投递' : `不可投递（${gate.kind}）：${gate.reason}`}`);
   if (state.meta?.lastScanAt) {
     console.log(`上次扫描：${formatDateTime(new Date(state.meta.lastScanAt), config.timezone)}`);
@@ -409,6 +418,12 @@ async function commandApply(root, values) {
       `\n结束：本次投递 ${result.applied} 家，跳过 ${result.skipped} 家；队列剩余 ${result.queueRemaining ?? '?'} 家；总进度 ${config.target - (result.remaining ?? 0)}/${config.target}`
     );
     return 0;
+  } catch (error) {
+    if (error?.kind === 'daily_limit') {
+      console.log(`\nBOSS 提示：${error.message}。已停止，明天继续。`);
+      return 0;
+    }
+    throw error;
   } finally {
     stop.dispose();
     lock.release();
