@@ -7,7 +7,8 @@
 - **只操作可见 Chrome**，拒绝无头模式；
 - **不调用 BOSS 搜索 API**，改走搜索页 DOM 读取；
 - **不自动同意附件简历**，不自动回复招聘者；
-- 默认每天最多 10 家、单次最多 10 家，投递间隔 45–90 秒，每 5 家强制长休；
+- 默认采用“日常”节奏：每天最多 50 家、单次最多 20 家，投递间隔 45–90 秒，每 5 家强制长休 4–10 分钟；
+- 提供“保守 / 日常 / 激进”三个节奏预设；最低间隔始终不低于 30 秒，工具日上限最高 100、单次最高 50；
 - 遇到登录失效、验证码、访问受限、网络异常等风险时停止并写入冷却时间；
 - 投递前核对公司规模、职位详情和当前页面，发送常用语前再次核对聊天对象。
 
@@ -42,6 +43,10 @@ cd Mizhi
 node bin/mizhi.mjs init
 node bin/mizhi.mjs status
 
+# 查看或切换投递节奏（保守 / 日常 / 激进）
+node bin/mizhi.mjs preset show
+node bin/mizhi.mjs preset 保守
+
 # 离线测试
 npm test
 ```
@@ -74,6 +79,7 @@ node bin/mizhi.mjs status [--json]
 node bin/mizhi.mjs browser
 node bin/mizhi.mjs scan [--query 关键词]... [--force]
 node bin/mizhi.mjs apply [--limit 3] [--dry-run]
+node bin/mizhi.mjs preset [show|保守|日常|激进]
 node bin/mizhi.mjs cooldown show|set|clear
 node bin/mizhi.mjs config
 node bin/mizhi.mjs help
@@ -92,7 +98,7 @@ node bin/mizhi.mjs help
    - 点击“立即沟通”，等待 BOSS 的招呼语发送成功；
    - 在聊天页选中该公司，发送常用语；
    - 记录投递、把公司加入屏蔽名单；
-   - 等待 45–90 秒，每 5 家再长休 4–10 分钟。
+   - 按当前预设的间隔随机等待，每达到批次数量就长休一次。
 6. 识别到风控时立即停止，写入冷却并保留证据。
 
 ## 配置说明
@@ -110,19 +116,51 @@ node bin/mizhi.mjs help
 | `profile.minSalaryK` | 8 | 薪资上限低于 8K 时跳过 |
 | `apply.phrase` | 示例常用语 | 点击“立即沟通”后追加发送 |
 | `apply.minDelaySec` / `maxDelaySec` | 45 / 90 | 两次投递之间的随机等待 |
-| `apply.dailyMax` | 10 | 每日上限 |
-| `apply.runMax` | 10 | 单次运行上限 |
+| `apply.dailyMax` | 50 | 每日上限（默认“日常”档） |
+| `apply.runMax` | 20 | 单次运行上限（默认“日常”档） |
+| `apply.longBreakEvery` | 5 | 每投几家强制长休 |
+| `apply.longBreakMinSec` / `longBreakMaxSec` | 240 / 600 | 长休的随机时长 |
 | `apply.workStartHour` / `workEndHour` | 9 / 21 | 可投递时段 |
 | `browser.cdpPort` | 9222 | 可见 Chrome 的调试端口 |
 
-安全相关下限会被强制校验：投递间隔不少于 30 秒，日上限不超过 20，单次不超过 50。
+安全相关下限会被强制校验：投递间隔不少于 30 秒，日上限不超过 100，单次不超过 50。
+
+## 投递节奏预设
+
+```bash
+node bin/mizhi.mjs preset show
+node bin/mizhi.mjs preset 保守
+node bin/mizhi.mjs preset 日常
+node bin/mizhi.mjs preset 激进
+node bin/mizhi.mjs init --preset conservative
+```
+
+| 预设 | 每日上限 | 单次上限 | 随机间隔 | 长休 |
+| --- | --- | --- | --- | --- |
+| 保守（conservative） | 15 | 10 | 60–120 秒 | 每 5 家 5–10 分钟 |
+| 日常（balanced，默认） | 50 | 20 | 45–90 秒 | 每 5 家 4–10 分钟 |
+| 激进（aggressive） | 100 | 50 | 30–60 秒 | 每 5 家 2–5 分钟 |
+
+切换预设只会改 `config.json` 中的节奏参数，不会改动城市的筛选规则、招呼语、目标数量，也不会清除已有冷却。
 
 ## 频率策略
 
-自动投递速度过快、短时间大量投递，可能触发平台的风控。新工具默认把日上限设为 10，并加入冷却、随机等待和长休。
+自动投递速度过快、短时间大量投递，可能触发平台的风控。调研的开源项目中有一些可参考的做法：
 
-这不是技术上的限制，而是账号保护策略。如果你确认平台可以承受更高频率，
-可以自行编辑 `config.json` 的 `apply.dailyMax`，但请理解这会提高再次被限制的风险。
+- [boss-agent-cli](https://github.com/can4hou6joeng4/boss-agent-cli) 的平台风控记录给出实测：15 秒间隔在第 3 次请求触发 `code 37`，30 秒及以上通过；它强调有限预算、检查点恢复、遇风控立即停，不做无限重试。
+- [ghost-job](https://github.com/InfernalAzazel/ghost-job) 默认每天只跑一轮，出现安全验证当天停止，并建议先 1 轮、1–2 个城市。
+- [get_jobs](https://github.com/loks666/get_jobs) 提到 BOSS 每日约 150 次招呼上限；这是平台上限，本工具不把它当作目标。
+- [boss-helper](https://github.com/Ocyss/boss-helper)、[boss_batch_push](https://github.com/yangfeng20/boss_batch_push) 等扩展/脚本提供更快的批量操作，但它们也不保证账号安全；其中的超短间隔策略没有在本工具采用。
+
+本工具保留了以下与社区项目一致或更严格的原则：
+
+- 只用可见 Chrome，不调 BOSS 搜索 API，不用无头浏览器；
+- 投递之间随机等待，最低 30 秒，每几家长休；
+- 默认“日常”档 50 家/天，低于平台约 150 的日招呼上限；
+- 检测到验证码、登录失效、访问受限或账号异常时立即停止，写入冷却并保留证据；
+- 不为了赶进度自动清除平台限制产生的冷却。
+
+账号保护优先于速度。即使切换到“激进”档，也建议先用 `--limit 1` 观察完整链路，再逐步提高频率；不要把它当作多账号或绕过平台限制的工具。
 
 ## 迁移旧数据（可选）
 
@@ -140,12 +178,13 @@ node bin/mizhi.mjs migrate
 npm test
 ```
 
-当前 17 项离线测试覆盖：
+当前 23 项离线测试覆盖：
 
 - 关键词边界（Java 与 JavaScript 区分）；
 - 薪资/公司规模解析；
 - 高级、校招、非杭州、超规模、低薪岗位排除；
 - 风控识别、恢复时间提取；
+- 节奏预设解析、档位切换与硬上限校验；
 - 目标/冷却/日限额/时段门禁；
 - 屏蔽名单、去重、队列优先级；
 - 旧数据幂等迁移；

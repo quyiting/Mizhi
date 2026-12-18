@@ -26,6 +26,8 @@ test('CLI 初始化、状态、冷却和 dry-run 可以离线运行', () => {
     const status = JSON.parse(run(root, ['status', '--json']));
     assert.equal(status.target, 100);
     assert.equal(status.completed, 0);
+    assert.equal(status.dailyMax, 50);
+    assert.equal(status.runMax, 20);
 
     run(root, ['cooldown', 'set', '--until', '2099-01-01T00:00:00+08:00', '--reason', 'test']);
     const cooling = JSON.parse(run(root, ['status', '--json']));
@@ -39,6 +41,28 @@ test('CLI 初始化、状态、冷却和 dry-run 可以离线运行', () => {
     run(root, ['cooldown', 'clear']);
     const cleared = JSON.parse(run(root, ['status', '--json']));
     assert.equal(cleared.cooldown.until, null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI 可以选择和切换投递节奏预设', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mizhi-preset-'));
+  try {
+    run(root, ['init', '--preset', 'conservative']);
+    let config = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
+    assert.equal(config.apply.dailyMax, 15);
+    assert.equal(config.apply.runMax, 10);
+
+    run(root, ['preset', '日常']);
+    config = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
+    assert.equal(config.apply.dailyMax, 50);
+    assert.equal(config.apply.runMax, 20);
+    assert.equal(config.apply.minDelaySec, 45);
+
+    const listed = run(root, ['preset', 'show']);
+    assert.match(listed, /当前节奏/);
+    assert.match(listed, /aggressive（激进）/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

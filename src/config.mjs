@@ -4,8 +4,90 @@ import { getPaths, PROJECT_ROOT } from './paths.mjs';
 import { isValidTimeZone } from './time.mjs';
 
 const MIN_SAFE_DELAY_SEC = 30;
-const MAX_SAFE_DAILY = 20;
+const MAX_SAFE_DAILY = 100;
 const MAX_SAFE_RUN = 50;
+
+const APPLY_PRESET_FIELDS = [
+  'minDelaySec',
+  'maxDelaySec',
+  'longBreakEvery',
+  'longBreakMinSec',
+  'longBreakMaxSec',
+  'dailyMax',
+  'runMax',
+];
+
+export const DEFAULT_PRESET = 'balanced';
+
+// 参考社区项目的节奏：ghost-job 默认每天 1 轮、达到平台上限即停；
+// boss-agent-cli 实测 15 秒间隔会触发 code37，30 秒以上才通过。
+// 这里保留 30 秒硬下限，并把工具自己的日上限控制在平台约 150 次之下。
+export const APPLY_PRESETS = Object.freeze({
+  conservative: Object.freeze({
+    label: '保守',
+    description: '刚解封或新账号先用；每天 15 家，单次 10 家。',
+    minDelaySec: 60,
+    maxDelaySec: 120,
+    longBreakEvery: 5,
+    longBreakMinSec: 300,
+    longBreakMaxSec: 600,
+    dailyMax: 15,
+    runMax: 10,
+  }),
+  balanced: Object.freeze({
+    label: '日常',
+    description: '默认档；每天 50 家，单次 20 家，适合逐步投递。',
+    minDelaySec: 45,
+    maxDelaySec: 90,
+    longBreakEvery: 5,
+    longBreakMinSec: 240,
+    longBreakMaxSec: 600,
+    dailyMax: 50,
+    runMax: 20,
+  }),
+  aggressive: Object.freeze({
+    label: '激进',
+    description: '风险最高；每天 100 家，单次最多 50 家，仍受 30 秒下限约束。',
+    minDelaySec: 30,
+    maxDelaySec: 60,
+    longBreakEvery: 5,
+    longBreakMinSec: 120,
+    longBreakMaxSec: 300,
+    dailyMax: 100,
+    runMax: 50,
+  }),
+});
+
+const PRESET_ALIASES = {
+  保守: 'conservative',
+  日常: 'balanced',
+  激进: 'aggressive',
+  slow: 'conservative',
+  daily: 'balanced',
+  fast: 'aggressive',
+};
+
+export function resolvePresetName(name = DEFAULT_PRESET) {
+  const raw = String(name ?? '').trim();
+  const lower = raw.toLowerCase();
+  if (Object.hasOwn(APPLY_PRESETS, lower)) return lower;
+  return PRESET_ALIASES[raw] ?? PRESET_ALIASES[lower] ?? null;
+}
+
+export function getApplyPreset(name = DEFAULT_PRESET) {
+  const key = resolvePresetName(name);
+  if (!key) {
+    throw new Error(
+      `未知投递节奏档位：${name}。可选：${Object.keys(APPLY_PRESETS).join('、')}（也可用 保守/日常/激进）`
+    );
+  }
+  return { key, ...APPLY_PRESETS[key] };
+}
+
+export function presetApplyFields(name = DEFAULT_PRESET) {
+  const preset = getApplyPreset(name);
+  return Object.fromEntries(APPLY_PRESET_FIELDS.map((field) => [field, preset[field]]));
+}
 
 export function detectLegacyProfileDir(root = PROJECT_ROOT) {
   const legacy = path.resolve(root, '..', '.chrome-boss-profile');
@@ -18,7 +100,9 @@ export function detectLegacyProfileDir(root = PROJECT_ROOT) {
 export function createDefaultConfig({
   root = PROJECT_ROOT,
   profileDir = detectLegacyProfileDir(root),
+  preset = DEFAULT_PRESET,
 } = {}) {
+  const applyPreset = presetApplyFields(preset);
   return {
     schemaVersion: 1,
     target: 100,
@@ -98,13 +182,7 @@ export function createDefaultConfig({
       maxCompanySize: 1000,
     },
     apply: {
-      minDelaySec: 45,
-      maxDelaySec: 90,
-      longBreakEvery: 5,
-      longBreakMinSec: 240,
-      longBreakMaxSec: 600,
-      dailyMax: 10,
-      runMax: 10,
+      ...applyPreset,
       workStartHour: 9,
       workEndHour: 21,
       riskCooldownHours: 24,
@@ -223,16 +301,29 @@ export function loadConfig(root = PROJECT_ROOT) {
   return merged;
 }
 
-export function writeDefaultConfig(root = PROJECT_ROOT, { profileDir } = {}) {
+export function writeDefaultConfig(root = PROJECT_ROOT, { profileDir, preset = DEFAULT_PRESET } = {}) {
   const paths = getPaths(root);
   if (fs.existsSync(paths.config)) {
     return { created: false, configFile: paths.config };
   }
-  const config = createDefaultConfig({ root, profileDir });
+  const config = createDefaultConfig({ root, profileDir, preset });
   validateConfig(config);
   fs.mkdirSync(path.dirname(paths.config), { recursive: true });
   fs.writeFileSync(paths.config, `${JSON.stringify(config, null, 2)}\n`);
   return { created: true, configFile: paths.config };
+}
+
+export function saveConfig(root, config) {
+  validateConfig(config);
+  const paths = getPaths(root);
+  fs.mkdirSync(path.dirname(paths.config), { recursive: true });
+  fs.writeFileSync(paths.config, `${JSON.stringify(config, null, 2)}\n`);
+  try {
+    fs.chmodSync(paths.config, 0o600);
+  } catch {
+    // Best effort on platforms without POSIX permission bits.
+  }
+  return paths.config;
 }
 
 export function resolveProfileDir(config, root = PROJECT_ROOT) {

@@ -3,7 +3,16 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { applyBatch } from './apply.mjs';
 import { launchBrowser } from './browser.mjs';
-import { loadConfig, resolveProfileDir, writeDefaultConfig } from './config.mjs';
+import {
+  APPLY_PRESETS,
+  getApplyPreset,
+  loadConfig,
+  presetApplyFields,
+  resolvePresetName,
+  resolveProfileDir,
+  saveConfig,
+  writeDefaultConfig,
+} from './config.mjs';
 import { migrateLegacy } from './migrate.mjs';
 import { getPaths, PROJECT_ROOT } from './paths.mjs';
 import { checkApplyGate, getTodayApplied } from './safety.mjs';
@@ -24,11 +33,12 @@ const HELP = `觅职 Mizhi — 本地优先、低频率、可中断的 BOSS 直�
   node bin/mizhi.mjs <命令> [选项]
 
 命令：
-  init                 创建 config.json 和 data/state.json（不会覆盖已有文件）
+  init [--preset <名称>] 创建 config.json 和 data/state.json（不会覆盖已有文件）
   migrate              导入旧脚本生成的候选人、投递记录和屏蔽名单
   status [--json]      查看目标进度、今日额度、冷却状态和队列
   scan                 扫描配置中的关键词，把符合条件的新岗位加入队列
   apply [选项]         投递队列中的岗位；默认只发招呼语 + 常用语
+  preset [名称]        查看或切换投递节奏档位：conservative（保守）、balanced（日常）、aggressive（激进）
   browser              启动/检查可见的 Chrome，并登录 BOSS
   cooldown show|set|clear  查看、设置或清除账户冷却
   config               打印合并默认值后的完整配置
@@ -55,6 +65,7 @@ cooldown 选项：
   - 工具只操作可见 Chrome，拒绝无头浏览器，不调用 BOSS 搜索 API，不自动同意附件简历。
   - 请先运行 browser 并手动扫码登录；扫描/投递前确保账户没有冷却。
   - 检测到验证码、登录失效、访问受限等风控时立即停止并写入冷却状态。
+  - 投递间隔不得低于 30 秒；日上限不超过 100，单次不超过 50。
 `;
 
 function version() {
@@ -148,8 +159,8 @@ function createApplyLogger() {
   };
 }
 
-function commandInit(root) {
-  const created = writeDefaultConfig(root);
+function commandInit(root, values) {
+  const created = writeDefaultConfig(root, { preset: values.preset });
   const paths = getPaths(root);
   fs.mkdirSync(paths.dataDir, { recursive: true });
   fs.chmodSync(paths.dataDir, 0o700);
@@ -168,6 +179,7 @@ function commandInit(root) {
   }
   console.log(`配置：${paths.config}${created.created ? '（已创建）' : '（已存在，未覆盖）'}`);
   console.log(`状态：${paths.state}${stateCreated ? '（已创建）' : '（已存在，未覆盖）'}`);
+  console.log(`投递节奏：${config.apply.dailyMax} 家/天，单次 ${config.apply.runMax} 家`);
   console.log(`Chrome profile：${resolveProfileDir(config, root)}`);
   console.log('下一步：node bin/mizhi.mjs browser');
   return 0;
@@ -217,6 +229,7 @@ function commandStatus(root, values) {
           remaining: Math.max(0, config.target - state.applications.length),
           todayApplied,
           dailyMax: config.apply.dailyMax,
+          runMax: config.apply.runMax,
           queue: queue.length,
           counts,
           cooldown: state.cooldown,
@@ -281,6 +294,49 @@ async function commandScan(root, values) {
     stop.dispose();
     lock.release();
   }
+}
+
+function commandPreset(root, positionals) {
+  const config = loadConfig(root);
+  const requested = positionals[1];
+  if (!requested || requested === 'show') {
+    console.log(
+      `当前节奏：每日 ${config.apply.dailyMax} 家，单次 ${config.apply.runMax} 家，` +
+        `间隔 ${config.apply.minDelaySec}–${config.apply.maxDelaySec} 秒，` +
+        `每 ${config.apply.longBreakEvery} 家长休 ${Math.round(config.apply.longBreakMinSec / 60)}–${Math.round(
+          config.apply.longBreakMaxSec / 60
+        )} 分钟`
+    );
+    for (const [key, preset] of Object.entries(APPLY_PRESETS)) {
+      console.log(
+        `- ${key}（${preset.label}）：每日 ${preset.dailyMax}，单次 ${preset.runMax}，` +
+          `间隔 ${preset.minDelaySec}–${preset.maxDelaySec} 秒；${preset.description}`
+      );
+    }
+    return 0;
+  }
+  const key = resolvePresetName(requested);
+  if (!key) {
+    console.error(`未知节奏档位：${requested}；可选：${Object.keys(APPLY_PRESETS).join('、')}（保守/日常/激进）`);
+    return 1;
+  }
+  const preset = getApplyPreset(key);
+  const lock = acquireLock(root, 'preset');
+  try {
+    Object.assign(config.apply, presetApplyFields(key));
+    saveConfig(root, config);
+  } finally {
+    lock.release();
+  }
+  console.log(
+    `已切换为 ${key}（${preset.label}）：每日 ${preset.dailyMax} 家，单次 ${preset.runMax} 家，` +
+      `间隔 ${preset.minDelaySec}–${preset.maxDelaySec} 秒，` +
+      `每 ${preset.longBreakEvery} 家长休 ${Math.round(preset.longBreakMinSec / 60)}–${Math.round(
+        preset.longBreakMaxSec / 60
+      )} 分钟。`
+  );
+  console.log('配置已保存；冷却/风控状态不受影响。');
+  return 0;
 }
 
 async function commandApply(root, values) {
@@ -445,6 +501,7 @@ export async function main(argv) {
       until: { type: 'string' },
       hours: { type: 'string' },
       reason: { type: 'string' },
+      preset: { type: 'string' },
     },
   });
   const root = values.root ? path.resolve(values.root) : PROJECT_ROOT;
@@ -459,7 +516,7 @@ export async function main(argv) {
   }
   switch (command) {
     case 'init':
-      return commandInit(root);
+      return commandInit(root, values);
     case 'migrate':
       return commandMigrate(root, values);
     case 'status':
@@ -468,6 +525,8 @@ export async function main(argv) {
       return await commandScan(root, values);
     case 'apply':
       return await commandApply(root, values);
+    case 'preset':
+      return commandPreset(root, positionals);
     case 'browser':
       return await commandBrowser(root);
     case 'config':

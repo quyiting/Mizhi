@@ -60,8 +60,8 @@ test('门禁受目标、冷却、日限额和时段限制', () => {
   assert.equal(checkApplyGate({ config, state: cooldownState, now }).kind, 'cooldown');
 
   const dailyState = createInitialState(config, now);
-  dailyState.daily.applied = 10;
-  assert.equal(getTodayApplied(dailyState, config.timezone, now), 10);
+  dailyState.daily.applied = config.apply.dailyMax;
+  assert.equal(getTodayApplied(dailyState, config.timezone, now), config.apply.dailyMax);
   assert.equal(checkApplyGate({ config, state: dailyState, now }).kind, 'daily');
 
   const nightState = createInitialState(config, now);
