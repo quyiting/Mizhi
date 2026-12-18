@@ -56,15 +56,28 @@ export const APPLY_PRESETS = Object.freeze({
     dailyMax: 100,
     runMax: 50,
   }),
+  turbo: Object.freeze({
+    label: '极速',
+    description: '保底仍是 30 秒；间隔 30–40 秒，每 10 家长休 1–2 分钟，适合确认链路稳定后加速。',
+    minDelaySec: 30,
+    maxDelaySec: 40,
+    longBreakEvery: 10,
+    longBreakMinSec: 60,
+    longBreakMaxSec: 120,
+    dailyMax: 100,
+    runMax: 50,
+  }),
 });
 
 const PRESET_ALIASES = {
   保守: 'conservative',
   日常: 'balanced',
   激进: 'aggressive',
+  极速: 'turbo',
   slow: 'conservative',
   daily: 'balanced',
   fast: 'aggressive',
+  sprint: 'turbo',
 };
 
 export function resolvePresetName(name = DEFAULT_PRESET) {
@@ -78,7 +91,7 @@ export function getApplyPreset(name = DEFAULT_PRESET) {
   const key = resolvePresetName(name);
   if (!key) {
     throw new Error(
-      `未知投递节奏档位：${name}。可选：${Object.keys(APPLY_PRESETS).join('、')}（也可用 保守/日常/激进）`
+      `未知投递节奏档位：${name}。可选：${Object.keys(APPLY_PRESETS).join('、')}（也可用 保守/日常/激进/极速）`
     );
   }
   return { key, ...APPLY_PRESETS[key] };

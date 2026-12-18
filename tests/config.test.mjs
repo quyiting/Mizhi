@@ -23,6 +23,8 @@ test('预设名称支持英文、中文和快捷别名', () => {
   assert.equal(resolvePresetName('保守'), 'conservative');
   assert.equal(resolvePresetName('日常'), 'balanced');
   assert.equal(resolvePresetName('fast'), 'aggressive');
+  assert.equal(resolvePresetName('极速'), 'turbo');
+  assert.equal(resolvePresetName('sprint'), 'turbo');
   assert.equal(resolvePresetName('unknown'), null);
   assert.throws(() => getApplyPreset('unknown'), /未知投递节奏档位/);
 });
@@ -39,6 +41,13 @@ test('每个预设都能通过配置校验，且激进档仍不突破硬限制',
   assert.equal(aggressive.apply.dailyMax, 100);
   assert.equal(aggressive.apply.runMax, 50);
   assert.equal(aggressive.apply.minDelaySec, 30);
+
+  const turbo = createDefaultConfig({ preset: 'turbo' });
+  assert.equal(turbo.apply.dailyMax, 100);
+  assert.equal(turbo.apply.runMax, 50);
+  assert.equal(turbo.apply.minDelaySec, 30);
+  assert.equal(turbo.apply.maxDelaySec, 40);
+  assert.equal(turbo.apply.longBreakEvery, 10);
 });
 
 test('预设字段可直接覆盖到已有配置，其他字段保持不变', () => {

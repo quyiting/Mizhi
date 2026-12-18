@@ -10,7 +10,7 @@
 - **不调用 BOSS 搜索 API**，改走搜索页 DOM 读取；
 - **不自动同意附件简历**，不自动回复招聘者；
 - 默认采用“日常”节奏：每天最多 50 家、单次最多 20 家，投递间隔 45–90 秒，每 5 家强制长休 4–10 分钟；
-- 提供“保守 / 日常 / 激进”三个节奏预设；最低间隔始终不低于 30 秒，工具日上限最高 100、单次最高 50；
+- 提供“保守 / 日常 / 激进 / 极速”四个节奏预设；最低间隔始终不低于 30 秒，工具日上限最高 100、单次最高 50；
 - 遇到登录失效、验证码、访问受限、网络异常等风险时停止并写入冷却时间；
 - 投递前核对公司规模、职位详情和当前页面，发送常用语前再次核对聊天对象。
 
@@ -45,7 +45,7 @@ cd Mizhi
 node bin/mizhi.mjs init
 node bin/mizhi.mjs status
 
-# 查看或切换投递节奏（保守 / 日常 / 激进）
+# 查看或切换投递节奏（保守 / 日常 / 激进 / 极速）
 node bin/mizhi.mjs preset show
 node bin/mizhi.mjs preset 保守
 
@@ -81,7 +81,7 @@ node bin/mizhi.mjs status [--json]
 node bin/mizhi.mjs browser
 node bin/mizhi.mjs scan [--query 关键词]... [--force]
 node bin/mizhi.mjs apply [--limit 3] [--dry-run]
-node bin/mizhi.mjs preset [show|保守|日常|激进]
+node bin/mizhi.mjs preset [show|保守|日常|激进|极速]
 node bin/mizhi.mjs cooldown show|set|clear
 node bin/mizhi.mjs config
 node bin/mizhi.mjs help
@@ -134,6 +134,7 @@ node bin/mizhi.mjs preset show
 node bin/mizhi.mjs preset 保守
 node bin/mizhi.mjs preset 日常
 node bin/mizhi.mjs preset 激进
+node bin/mizhi.mjs preset 极速
 node bin/mizhi.mjs init --preset conservative
 ```
 
@@ -142,6 +143,7 @@ node bin/mizhi.mjs init --preset conservative
 | 保守（conservative） | 15 | 10 | 60–120 秒 | 每 5 家 5–10 分钟 |
 | 日常（balanced，默认） | 50 | 20 | 45–90 秒 | 每 5 家 4–10 分钟 |
 | 激进（aggressive） | 100 | 50 | 30–60 秒 | 每 5 家 2–5 分钟 |
+| 极速（turbo） | 100 | 50 | 30–40 秒 | 每 10 家 1–2 分钟 |
 
 切换预设只会改 `config.json` 中的节奏参数，不会改动城市的筛选规则、招呼语、目标数量，也不会清除已有冷却。
 
@@ -162,7 +164,7 @@ node bin/mizhi.mjs init --preset conservative
 - 检测到验证码、登录失效、访问受限或账号异常时立即停止，写入冷却并保留证据；
 - 不为了赶进度自动清除平台限制产生的冷却。
 
-账号保护优先于速度。即使切换到“激进”档，也建议先用 `--limit 1` 观察完整链路，再逐步提高频率；不要把它当作多账号或绕过平台限制的工具。
+账号保护优先于速度。即使切换到“激进”或“极速”档，也建议先用 `--limit 1` 观察完整链路，再逐步提高频率；不要把它当作多账号或绕过平台限制的工具。
 
 ## 迁移旧数据（可选）
 

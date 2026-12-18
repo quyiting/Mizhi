@@ -38,7 +38,7 @@ const HELP = `觅职 Mizhi — 本地优先、低频率、可中断的 BOSS 直�
   status [--json]      查看目标进度、今日额度、冷却状态和队列
   scan                 扫描配置中的关键词，把符合条件的新岗位加入队列
   apply [选项]         投递队列中的岗位；默认只发招呼语 + 常用语
-  preset [名称]        查看或切换投递节奏档位：conservative（保守）、balanced（日常）、aggressive（激进）
+  preset [名称]        查看或切换投递节奏档位：conservative（保守）、balanced（日常）、aggressive（激进）、turbo（极速）
   browser              启动/检查可见的 Chrome，并登录 BOSS
   cooldown show|set|clear  查看、设置或清除账户冷却
   config               打印合并默认值后的完整配置
@@ -317,7 +317,9 @@ function commandPreset(root, positionals) {
   }
   const key = resolvePresetName(requested);
   if (!key) {
-    console.error(`未知节奏档位：${requested}；可选：${Object.keys(APPLY_PRESETS).join('、')}（保守/日常/激进）`);
+    console.error(
+      `未知节奏档位：${requested}；可选：${Object.keys(APPLY_PRESETS).join('、')}（保守/日常/激进/极速）`
+    );
     return 1;
   }
   const preset = getApplyPreset(key);

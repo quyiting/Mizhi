@@ -63,6 +63,13 @@ test('CLI 可以选择和切换投递节奏预设', () => {
     const listed = run(root, ['preset', 'show']);
     assert.match(listed, /当前节奏/);
     assert.match(listed, /aggressive（激进）/);
+    assert.match(listed, /turbo（极速）/);
+
+    run(root, ['preset', '极速']);
+    config = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8'));
+    assert.equal(config.apply.minDelaySec, 30);
+    assert.equal(config.apply.maxDelaySec, 40);
+    assert.equal(config.apply.longBreakEvery, 10);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
